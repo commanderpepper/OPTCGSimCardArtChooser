@@ -12,6 +12,9 @@ class CatalogCorrections(
     private val setNames: Map<String, String> = SET_NAME_CORRECTIONS,
     private val cardNames: Map<String, String> = CARD_NAME_CORRECTIONS,
 ) {
+    /** True when [cardId]'s traits are replaced by hand, so problems with the source traits don't matter. */
+    fun correctsTraits(cardId: String): Boolean = cardId in traits
+
     fun apply(card: Card): Card {
         var result = card
         traits[card.id]?.let { result = result.copy(traits = it) }
@@ -23,7 +26,7 @@ class CatalogCorrections(
         setNames[set.id]?.let { set.copy(name = it) } ?: set
 
     companion object {
-        /** Cards whose optcgapi `sub_types` is empty, `NULL`, or another column's value. */
+        /** Cards whose optcgapi `sub_types` is empty, `NULL`, garbled, or another column's value. */
         val TRAIT_CORRECTIONS: Map<String, List<String>> = mapOf(
             "OP03-036" to listOf("East Blue", "Black Cat Pirates"),
             "OP03-038" to listOf("East Blue", "Krieg Pirates"),
@@ -36,6 +39,8 @@ class CatalogCorrections(
             "OP13-079" to listOf("?"),
             "OP17-099" to listOf("The Four Emperors", "Big Mom Pirates"),
             "P-084" to listOf("The Four Emperors", "Cross Guild"),
+            // optcgapi has a stray backslash: "Hawkins \ Pirates Supernovas".
+            "ST02-010" to listOf("Hawkins Pirates", "Supernovas"),
         )
 
         /** optcgapi lists EB04 inside a combined "OP14-EB04" set and has no name for ST29. */

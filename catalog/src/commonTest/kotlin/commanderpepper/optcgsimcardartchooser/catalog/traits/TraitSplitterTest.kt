@@ -28,6 +28,12 @@ class TraitSplitterTest {
         assertEquals(listOf("Giant", "Whitebeard Pirates Allies"), traits("Giant Whitebeard Pirates Allies"))
         assertEquals(listOf("Fish-Man", "Former Arlong Pirates", "Fish-Man Island"), traits("Fish-Man Former Arlong Pirates Fish-Man Island"))
         assertEquals(listOf("Roger Pirates", "King of the Pirates"), traits("Roger Pirates King of the Pirates"))
+        // "Vice Admiral" wins over "Admiral" with a leftover "Vice".
+        assertEquals(listOf("Navy", "Vice Admiral"), traits("Navy Vice Admiral"))
+        assertEquals(
+            listOf("Celestial Dragons", "Five Elders", "Holy Knights of God"),
+            traits("Celestial Dragons Five Elders Holy Knights of God"),
+        )
     }
 
     @Test

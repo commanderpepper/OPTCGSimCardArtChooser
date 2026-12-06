@@ -107,7 +107,9 @@ class OptcgApiCatalogBuilder(
         val traitSplit = (listOf(details) + printings.filter { it !== details }).firstNotNullOfOrNull { p ->
             traitSplitter.split(p.row.subTypes).takeIf { it.traits.isNotEmpty() }?.let { p.row to it }
         }
-        traitSplit?.let { (r, split) -> split.unknown.forEach { warnings += "$cardId: unknown trait '$it' (from '${r.subTypes}')" } }
+        if (!corrections.correctsTraits(cardId)) {
+            traitSplit?.let { (r, split) -> split.unknown.forEach { warnings += "$cardId: unknown trait '$it' (from '${r.subTypes}')" } }
+        }
 
         val card = Card(
             id = cardId,

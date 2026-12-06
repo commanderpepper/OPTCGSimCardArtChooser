@@ -140,6 +140,16 @@ class OptcgApiCatalogBuilderTest {
     }
 
     @Test
+    fun correctedTraitsDoNotWarnAboutTheGarbledSource() {
+        val rows = listOf(
+            ApiCardRow(cardSetId = "ST02-010", cardImageId = "ST02-010", cardName = "Basil Hawkins", cardType = "Character", subTypes = "Hawkins \\ Pirates Supernovas", setId = "ST-02"),
+        )
+        val result = OptcgApiCatalogBuilder().build(emptyList(), emptyList(), rows, "t")
+        assertEquals(listOf("Hawkins Pirates", "Supernovas"), result.catalog.cards.single().traits)
+        assertTrue(result.warnings.isEmpty(), result.warnings.toString())
+    }
+
+    @Test
     fun handVerifiedCorrectionsFixMisspelledNames() {
         val rows = listOf(
             ApiCardRow(cardSetId = "OP16-065", cardImageId = "OP16-065", cardName = "Sakazuk", cardType = "Character", setId = "OP-16"),
