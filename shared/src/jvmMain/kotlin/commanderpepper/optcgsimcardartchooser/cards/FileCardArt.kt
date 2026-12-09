@@ -50,7 +50,8 @@ import kotlin.io.path.writeText
  *   `<ID>.jpg` over `<ID>.png`, so this wins whichever format the stock art uses; a stock
  *   `<ID>.png` is left untouched;
  * - originals: the stock `.png`, `.jpg` and `_small.jpg` that exist when a card is first changed
- *   are copied to `<data>/backups/OP01/`, never overwritten;
+ *   are copied to `<data>/backups/OP01/`. Applying another variant keeps them; only [reapply]
+ *   replaces a backup, with the file that replaced our art in the sim;
  * - choices: `<data>/selections.json` (card ID → variant ID).
  */
 @Inject
@@ -239,8 +240,10 @@ class FileCardArt(
         val sim = simFiles(cardsPath, card)
         val backup = backupFiles(card)
         val changed = mutex.withLock { card.id in readSelections() }
-        // Same preference as the sim: .jpg before .png. Once changed, the sim's .jpg is ours.
-        val candidates = listOf(backup.jpg, backup.png) + if (changed) listOf(sim.png) else listOf(sim.jpg, sim.png)
+        // Same preference as the sim: .jpg before .png. Once changed, the sim's .jpg is ours, so its
+        // original is the backup. The app never writes the .png, so the sim's copy is the most recent
+        // original; the backed-up .png is only a fallback if it's gone.
+        val candidates = if (changed) listOf(backup.jpg, sim.png, backup.png) else listOf(sim.jpg, sim.png, backup.jpg, backup.png)
         return candidates.firstOrNull { it.isRegularFile() }?.let { decode(it) }
     }
 
@@ -253,7 +256,7 @@ class FileCardArt(
             sim.jpg.parent.createDirectories()
             backup.jpg.parent.createDirectories()
             // Keep the stock files before the first change. Never back up later: by then the
-            // sim's .jpg and _small.jpg are our own art. Existing backups are never overwritten.
+            // sim's .jpg and _small.jpg are our own art. Applying never overwrites an existing backup.
             if (firstChange) {
                 for ((simFile, backupFile) in sim.all.zip(backup.all)) {
                     if (!backupFile.exists() && simFile.isRegularFile()) Files.copy(simFile, backupFile)
@@ -272,6 +275,8 @@ class FileCardArt(
         withContext(Dispatchers.IO) {
             for ((simFile, backupFile) in sim.all.zip(backup.all)) {
                 when {
+                    // The app never writes the .png, so one in the sim is current (perhaps newer than the backup).
+                    simFile == sim.png && simFile.isRegularFile() -> Unit
                     backupFile.isRegularFile() -> Files.copy(backupFile, simFile, StandardCopyOption.REPLACE_EXISTING)
                     // No backup of a file we write means the sim didn't have it: remove ours.
                     changed && simFile != sim.png -> simFile.deleteIfExists()

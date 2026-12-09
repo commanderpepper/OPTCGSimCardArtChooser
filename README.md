@@ -3,10 +3,9 @@
 A desktop app for Windows and macOS that lets you choose which art OPTCGSim shows for
 each card: one of the card's alternate arts, or an image of your own.
 
-- Browse every card, with filters for set, color, type, traits, alternate art and custom images.
+- Browse every card, with filters for set, color, type, traits, alternate art, and custom images.
 - Pick an alternate art for a card, or add your own image (choose a file or drag it in).
 - Restore the sim's original art at any time, for one card or all of them.
-- After a sim update replaces the art, reapply all your choices in one click.
 
 Card details and alternate art come from [OPTCGAPI](https://optcgapi.com).
 
@@ -33,15 +32,18 @@ To update, install the newer version over the old one. Your choices and backups 
 1. On first launch, point the app at your OPTCGSim folder. It tries to find it for you.
 2. Click **Browse cards**, open a card, and choose the art you want. OPTCGSim shows it the next time it loads the
    card.
-3. When an OPTCGSim update brings back the stock art, click **Reapply modified cards** on the home screen.
 
 ### Backups and restoring
 
-Before the app changes a card for the first time, it backs up the sim's original image. Backups are never
-overwritten. To put the original back, choose **Sim original** on the card's page, or use **Restore originals**
-in Browse cards to restore several at once.
+Before the app changes a card for the first time, it backs up the sim's original image. Choosing a different art
+for the card later keeps that backup. To put the original back, choose **Sim original** on the card's page, or use
+**Restore originals** in Browse cards to restore several at once.
 
-The app keeps its backups, downloaded art and your choices outside the sim folder, so sim updates can't touch them:
+If a modified card's image in the sim folder is replaced by something other than the app, click
+**Reapply modified cards** on the home screen. The app puts your chosen art back and keeps the replacement image
+as that card's new backup, so restoring later brings back the newer image instead of the old one.
+
+The app keeps its backups, downloaded art, and your choices outside the sim folder
 
 | OS | Folder |
 |---|---|

@@ -29,8 +29,9 @@ interface CardArt {
     suspend fun appliedVariants(): Map<String, String>
 
     /**
-     * Puts [variant]'s art back after something (typically a sim update) replaced it. Files the
-     * sim replaced become the new backups, since they're its current originals.
+     * Puts [variant]'s art back if the sim's files no longer match it. Sim updates haven't been
+     * seen overwriting the app's art so far. Any file replaced by something other than the app
+     * becomes the new backup, since it's the sim's current original.
      * Throws with a readable message if the art can't be prepared or copied.
      */
     suspend fun reapply(cardsPath: String, card: Card, variant: Variant): ReapplyOutcome
@@ -55,7 +56,7 @@ interface CardArt {
 }
 
 enum class ReapplyOutcome {
-    /** The sim had replaced the art; it's been put back. */
+    /** The sim's files no longer matched the chosen art; it's been put back. */
     Reapplied,
     /** The sim still had the app's art; nothing was changed. */
     AlreadyApplied,

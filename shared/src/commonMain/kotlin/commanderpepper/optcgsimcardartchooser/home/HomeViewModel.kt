@@ -28,10 +28,7 @@ data class HomeState(
     val isReapplying: Boolean get() = progress != null
 }
 
-/**
- * Home page actions. A sim update overwrites the art this app applied; [reapplyAll] puts every
- * modified card's chosen art back.
- */
+/** Home page actions. [reapplyAll] puts every modified card's chosen art back. */
 @Inject
 @ViewModelKey(HomeViewModel::class)
 @ContributesIntoMap(AppScope::class)

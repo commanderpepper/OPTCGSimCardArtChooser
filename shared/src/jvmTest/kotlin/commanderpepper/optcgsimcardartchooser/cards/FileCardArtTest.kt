@@ -133,7 +133,7 @@ class FileCardArtTest {
     @Test
     fun reapplyAfterASimUpdatePutsOurArtBackAndKeepsTheUpdatedArtAsTheOriginal() = runTest {
         art.apply(cards.toString(), jpgCard, jpgCard.variants[0])
-        // The sim update overwrites both files with new stock art.
+        // Simulates something replacing both of our files with new stock art.
         val updatedJpg = byteArrayOf(7, 7, 7)
         val updatedSmall = byteArrayOf(8, 8, 8)
         sim(jpgCard).jpg.writeBytes(updatedJpg)
@@ -152,7 +152,7 @@ class FileCardArtTest {
     @Test
     fun reapplyForAPngCardRefreshesOnlyWhatTheUpdateChanged() = runTest {
         art.apply(cards.toString(), pngCard, pngCard.variants[0])
-        // The update ships a new .png and _small.jpg but leaves our .jpg in place.
+        // Simulates a new .png and _small.jpg arriving while our .jpg stays in place.
         val updatedPng = byteArrayOf(5, 5, 5)
         sim(pngCard).png.writeBytes(updatedPng)
         sim(pngCard).small.writeBytes(byteArrayOf(6, 6, 6))
@@ -161,6 +161,36 @@ class FileCardArtTest {
         assertContentEquals(converted(pngCard, 0).second.readBytes(), sim(pngCard).small.readBytes())
         assertContentEquals(updatedPng, backup(pngCard).png.readBytes())
         assertFalse(backup(pngCard).jpg.exists(), "our own .jpg is never backed up")
+    }
+
+    @Test
+    fun restoreKeepsAStockPngThatChangedWhileOurArtWasApplied() = runTest {
+        art.apply(cards.toString(), pngCard, pngCard.variants[0])
+        // The stock .png changes without our .jpg being touched, and Reapply is never pressed.
+        val updatedPng = byteArrayOf(5, 5, 5)
+        sim(pngCard).png.writeBytes(updatedPng)
+
+        art.restoreOriginal(cards.toString(), pngCard)
+        assertContentEquals(updatedPng, sim(pngCard).png.readBytes(), "the newer stock .png isn't replaced by the old backup")
+        assertFalse(sim(pngCard).jpg.exists(), "our .jpg is still removed")
+        assertContentEquals(stockSmall, sim(pngCard).small.readBytes())
+    }
+
+    @Test
+    fun restorePutsTheBackedUpPngBackIfTheSimLostIt() = runTest {
+        art.apply(cards.toString(), pngCard, pngCard.variants[0])
+        sim(pngCard).png.toFile().delete()
+
+        art.restoreOriginal(cards.toString(), pngCard)
+        assertContentEquals(stockPng, sim(pngCard).png.readBytes())
+    }
+
+    @Test
+    fun originalPreviewShowsTheCurrentStockPngNotAnOlderBackup() = runTest {
+        sim(pngCard).png.writeBytes(encoded(Color.RED, 100, 140, "png"))
+        art.apply(cards.toString(), pngCard, pngCard.variants[0])
+        sim(pngCard).png.writeBytes(encoded(Color.BLUE, 110, 154, "png"))
+        assertEquals(110, art.originalPreview(cards.toString(), pngCard)?.width)
     }
 
     private fun image(name: String, width: Int = 800, height: Int = 1100, format: String = "png", color: Color = Color.ORANGE): String =
@@ -356,23 +386,23 @@ class FileCardArtTest {
     }
 
     @Test
-    fun cardSwappedByHandTheOldWayIsRestoredFromItsPngBackup() = runTest {
-        // Earlier hand test (EB01-006): stock .png backed up, sim .png overwritten, no selection recorded.
-        val legacy = card("EB01-006")
-        backup(legacy).png.parent.createDirectories()
-        backup(legacy).png.writeBytes(stockPng)
-        backup(legacy).small.writeBytes(stockSmall)
-        sim(legacy).png.parent.createDirectories()
-        sim(legacy).png.writeBytes(byteArrayOf(9, 9))
-        sim(legacy).small.writeBytes(byteArrayOf(9, 9))
+    fun existingBackupsAreKeptWhenACardIsChangedAgain() = runTest {
+        // Backups left from an earlier change; the sim's small image differs from them now.
+        val card = card("EB01-006")
+        backup(card).png.parent.createDirectories()
+        backup(card).png.writeBytes(stockPng)
+        backup(card).small.writeBytes(stockSmall)
+        sim(card).png.parent.createDirectories()
+        sim(card).png.writeBytes(stockPng)
+        sim(card).small.writeBytes(byteArrayOf(9, 9))
 
-        art.apply(cards.toString(), legacy, legacy.variants[0])
-        assertContentEquals(stockPng, backup(legacy).png.readBytes(), "existing backups are never overwritten")
+        art.apply(cards.toString(), card, card.variants[0])
+        assertContentEquals(stockSmall, backup(card).small.readBytes(), "existing backups are never overwritten")
 
-        art.restoreOriginal(cards.toString(), legacy)
-        assertContentEquals(stockPng, sim(legacy).png.readBytes())
-        assertContentEquals(stockSmall, sim(legacy).small.readBytes())
-        assertFalse(sim(legacy).jpg.exists())
+        art.restoreOriginal(cards.toString(), card)
+        assertContentEquals(stockPng, sim(card).png.readBytes())
+        assertContentEquals(stockSmall, sim(card).small.readBytes())
+        assertFalse(sim(card).jpg.exists())
     }
 
     @Test

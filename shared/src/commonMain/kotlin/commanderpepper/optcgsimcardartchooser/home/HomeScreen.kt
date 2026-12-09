@@ -71,7 +71,7 @@ fun HomeScreen(
                 0 -> "You haven't changed any card art yet."
                 1 -> "1 card uses art chosen in this app."
                 else -> "${state.modifiedCount} cards use art chosen in this app."
-            } + " Sim updates replace that art; reapply it afterwards.",
+            },
             style = MaterialTheme.typography.bodyMedium,
         )
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
