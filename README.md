@@ -47,7 +47,7 @@ The app keeps its backups, downloaded art, and your choices outside the sim fold
 
 | OS | Folder |
 |---|---|
-| Windows | `%LOCALAPPDATA%\OPTCGSimCardArtChooser` |
+| Windows | `%APPDATA%\OPTCGSimCardArtChooser` (moved there automatically from `%LOCALAPPDATA%` by versions after 1.0.3) |
 | macOS | `~/Library/Application Support/OPTCGSimCardArtChooser` (downloads in `~/Library/Caches/OPTCGSimCardArtChooser`) |
 
 ### Uninstalling

@@ -4,6 +4,7 @@ import commanderpepper.optcgsimcardartchooser.cards.ImagePicker
 import commanderpepper.optcgsimcardartchooser.cards.NativeImagePicker
 import commanderpepper.optcgsimcardartchooser.catalog.conversion.AppDirectories
 import commanderpepper.optcgsimcardartchooser.catalog.conversion.AppFlavor
+import commanderpepper.optcgsimcardartchooser.catalog.conversion.LegacyDataMigration
 import commanderpepper.optcgsimcardartchooser.catalog.conversion.SetConverter
 import commanderpepper.optcgsimcardartchooser.catalog.createHttpClient
 import commanderpepper.optcgsimcardartchooser.simfolder.FolderPicker
@@ -52,7 +53,9 @@ interface DesktopBindings {
 
     @Provides
     @SingleIn(AppScope::class)
-    fun provideAppDirectories(): AppDirectories = AppDirectories.forCurrentHost()
+    fun provideAppDirectories(): AppDirectories = AppDirectories.forCurrentHost().also {
+        LegacyDataMigration.migrate(AppDirectories.legacyDataFolderForCurrentHost(), it)
+    }
 
     @Provides
     @SingleIn(AppScope::class)

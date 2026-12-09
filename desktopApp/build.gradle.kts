@@ -49,6 +49,8 @@ compose.desktop {
             windows {
                 iconFile.set(project.file("icons/app.ico"))
                 menuGroup = "OPTCGSim Card Art Chooser"
+                // Installs into %LOCALAPPDATA%\<packageName>, which every update deletes and recreates, so the
+                // app's data lives elsewhere (AppDirectories; AppDirectoriesTest checks against packageName).
                 perUserInstall = true
                 dirChooser = true
                 shortcut = true
