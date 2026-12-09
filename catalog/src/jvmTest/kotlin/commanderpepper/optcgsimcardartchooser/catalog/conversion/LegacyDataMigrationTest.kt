@@ -60,15 +60,56 @@ class LegacyDataMigrationTest {
         }
     }
 
-    /** The scenario that lost the 1.0.3 backups: installing an update deletes the whole install folder. */
-    @Test
-    fun dataSurvivesAnUpdateDeletingTheInstallFolder() {
-        installOldVersion()
-        LegacyDataMigration.migrate(legacy, dirs)
-
+    /**
+     * What the per-user MSI does on an update, in order: removing the old version deletes its whole install
+     * folder (data included), then the new version is installed into a fresh one. The app only runs afterwards.
+     */
+    private fun installUpdate() {
         legacy.deleteRecursively()
-        write(legacy, "OPTCGSimCardArtChooser.exe") // the new version installs into a fresh folder
-        LegacyDataMigration.migrate(legacy, dirs)
+        write(legacy, "OPTCGSimCardArtChooser.exe")
+        write(legacy, "app/desktopApp.jar")
+    }
+
+    private fun launch() = LegacyDataMigration.migrate(legacy, dirs)
+
+    /**
+     * Why 1.0.3 → 1.0.4 lost data: the installer deletes the old folder before the new version first launches,
+     * so the move has nothing left to rescue. The only fix for 1.0.3 users is to copy the folder before updating.
+     */
+    @Test
+    fun theMoveCantRescueDataAnUpdateDeletesBeforeLaunch() {
+        installOldVersion()
+        installUpdate()
+        launch()
+
+        assertFalse(dirs.data.resolve("selections.json").exists())
+        assertFalse(dirs.backups.exists())
+    }
+
+    /** From 1.0.4 on: data lives in the new folder, so updates (which only delete the install folder) keep it. */
+    @Test
+    fun dataInTheNewFolderSurvivesUpdates() {
+        write(dirs.data, "selections.json", """{"OP18-051":"OP18-051_p1"}""")
+        write(dirs.data, "backups/OP18/OP18-051.jpg")
+        installUpdate()
+        launch()
+
+        repeat(2) {
+            installUpdate()
+            launch()
+        }
+
+        assertEquals("""{"OP18-051":"OP18-051_p1"}""", dirs.data.resolve("selections.json").readText())
+        assertTrue(dirs.backups.resolve("OP18/OP18-051.jpg").exists())
+    }
+
+    /** The move does help when the new version runs before the installer, e.g. a debug build or a zip. */
+    @Test
+    fun launchingTheNewVersionBeforeUpdatingSavesTheData() {
+        installOldVersion()
+        launch()
+        installUpdate()
+        launch()
 
         assertEquals("""{"OP05-119":"OP05-119_p6"}""", dirs.data.resolve("selections.json").readText())
         assertTrue(dirs.backups.resolve("OP05/OP05-119.png").exists())
