@@ -27,6 +27,8 @@ kotlin {
             // Skia's native library, needed to decode and create images in tests.
             implementation(compose.desktop.currentOs)
             implementation(libs.ktor.client.mock)
+            // runComposeUiTest: find UI elements by text and click them.
+            implementation(libs.compose.uiTest)
         }
     }
 }

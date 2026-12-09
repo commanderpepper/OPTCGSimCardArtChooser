@@ -217,19 +217,26 @@ private fun CustomImageTileActions(enabled: Boolean, onReplace: () -> Unit, onRe
     }
 }
 
-/** Shown while files are dragged over the page. */
+/** Shown while files are dragged over the card page or the quick art window. */
 @Composable
-private fun DropOverlay() {
+internal fun DropOverlay(modifier: Modifier = Modifier.fillMaxSize(), compact: Boolean = false) {
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(12.dp)
+        modifier = modifier
+            .padding(if (compact) 8.dp else 12.dp)
             .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.92f), RoundedCornerShape(16.dp))
             .border(3.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(16.dp)),
         contentAlignment = Alignment.Center,
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Drop JPG, PNG or WebP images to add them", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+        Column(
+            modifier = Modifier.padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                "Drop JPG, PNG or WebP images to add them",
+                style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
             Text("Each one becomes a custom art option for this card.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
         }
     }

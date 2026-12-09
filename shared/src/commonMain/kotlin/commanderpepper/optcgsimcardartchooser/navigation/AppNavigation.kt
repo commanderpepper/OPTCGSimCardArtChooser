@@ -136,6 +136,7 @@ fun AppNavigation(
                 quickSwapCardId?.let { cardId ->
                     QuickArtPickerDialog(
                         cardId = cardId,
+                        imagePicker = imagePicker,
                         onDismiss = {
                             quickSwapCardId = null
                             viewModel.onQuickSwapClosed()
