@@ -89,12 +89,15 @@ class CardBrowserViewModelTest {
         var customCounts: Map<String, Int> = emptyMap(),
     ) : CardArt {
         val calls = mutableListOf<String>()
+        /** When set, the next apply waits on it, like a slow download. */
+        var hold: CompletableDeferred<Unit>? = null
         override suspend fun appliedVariants() = modified
         override suspend fun customImageCounts() = customCounts
         override suspend fun appliedVariant(cardId: String) = modified[cardId]
         override suspend fun variantPreview(card: Card, variant: Variant): ImageBitmap? = null
         override suspend fun originalPreview(cardsPath: String, card: Card): ImageBitmap? = null
         override suspend fun apply(cardsPath: String, card: Card, variant: Variant) {
+            hold?.also { hold = null }?.await()
             calls += "apply ${variant.id}"
             if (card.id in failOn) error("disk full")
             modified = modified + (card.id to variant.id)
@@ -269,6 +272,131 @@ class CardBrowserViewModelTest {
         assertEquals(listOf("restore OP01-001"), art.calls)
         assertEquals("Restored the original art on 1 card.", vm.state.value.bulkMessage)
         assertEquals(setOf("EB01-006"), vm.state.value.modifiedCardIds, "unselected cards keep their art")
+    }
+
+    @Test
+    fun useRegularArtSwitchesChangedCardsBackAndLeavesOriginalsAlone() {
+        val art = FakeArt(modified = mapOf("OP01-001" to "OP01-001_p1", "EB01-006" to "EB01-006"))
+        val vm = browser(FakeRepository { catalog }, art = art)
+        listOf("OP01-001", "OP01-061", "EB01-006").forEach(vm::toggleSelection)
+        val revision = vm.state.value.thumbnailRevision
+
+        vm.applyRegularToSelected()
+
+        assertEquals(listOf("apply OP01-001"), art.calls, "Kaido shows the sim's art; Chopper already has regular")
+        assertEquals(
+            "Applied regular art to 1 card. 1 already had it. 1 still shows the sim's own art.",
+            vm.state.value.bulkMessage,
+        )
+        assertEquals(setOf("OP01-001", "EB01-006"), vm.state.value.modifiedCardIds, "regular art is still the app's art")
+        assertTrue(vm.state.value.selectedCardIds.isEmpty())
+        assertEquals(revision + 1, vm.state.value.thumbnailRevision)
+    }
+
+    @Test
+    fun useRegularArtMovesDownFromAnyRarity() {
+        val art = FakeArt(modified = mapOf("OP05-001" to "OP05-001_p3", "OP05-002" to "OP05-002_p3", "OP05-003" to "OP05-003_p1"))
+        val vm = rarityBrowser(art) // OP05-004 still shows the sim's art
+        vm.applyRegularToSelected()
+        assertEquals(listOf("apply OP05-001", "apply OP05-002", "apply OP05-003"), art.calls, "manga, SP and alt art all go back")
+        assertEquals("Applied regular art to 3 cards. 1 still shows the sim's own art.", vm.state.value.bulkMessage)
+    }
+
+    @Test
+    fun useRegularArtKeepsCustomImagesAndListsFailures() {
+        val art = FakeArt(modified = mapOf("OP01-001" to "OP01-001_p1", "EB01-006" to "EB01-006_custom"), failOn = setOf("OP01-001"))
+        val vm = browser(FakeRepository { catalog }, art = art)
+        listOf("OP01-001", "EB01-006").forEach(vm::toggleSelection)
+        vm.applyRegularToSelected()
+        assertEquals(listOf("apply OP01-001"), art.calls)
+        assertEquals("1 kept your custom image: EB01-006. Couldn't change 1: OP01-001 (disk full)", vm.state.value.bulkMessage)
+    }
+
+    @Test
+    fun useRegularArtOnOnlyOriginalCardsChangesNothing() {
+        val art = FakeArt()
+        val vm = browser(FakeRepository { catalog }, art = art)
+        listOf("OP01-001", "EB01-006").forEach(vm::toggleSelection)
+        vm.applyRegularToSelected()
+        assertTrue(art.calls.isEmpty())
+        assertEquals("2 still show the sim's own art.", vm.state.value.bulkMessage)
+    }
+
+    @Test
+    fun pausingABulkChangeStopsBetweenCardsAndResumingFinishes() {
+        val art = FakeArt()
+        val firstApply = CompletableDeferred<Unit>().also { art.hold = it }
+        val vm = rarityBrowser(art)
+
+        vm.applyAltArtToSelected() // stuck converting the first card
+        vm.pauseBulk()
+        assertTrue(vm.state.value.bulkPaused)
+        firstApply.complete(Unit)
+
+        assertEquals(listOf("apply OP05-001_p1"), art.calls, "the card being changed finishes, then it waits")
+        assertEquals(1 to 4, vm.state.value.bulkProgress)
+        assertFalse(vm.state.value.canBulkChange, "no second bulk action while paused")
+        assertNull(vm.state.value.bulkMessage)
+
+        vm.resumeBulk()
+        assertEquals(3, art.calls.size, "OP05-004 has no alt art")
+        assertNull(vm.state.value.bulkProgress)
+        assertFalse(vm.state.value.bulkPaused)
+        assertEquals("Applied alt art to 3 cards. 1 has no alt art: OP05-004.", vm.state.value.bulkMessage)
+    }
+
+    @Test
+    fun stoppingABulkChangeKeepsWhatWasDoneAndSkipsTheRest() {
+        val art = FakeArt()
+        val firstApply = CompletableDeferred<Unit>().also { art.hold = it }
+        val vm = rarityBrowser(art)
+
+        vm.applyAltArtToSelected()
+        vm.stopBulk()
+        assertTrue(vm.state.value.bulkStopping, "shows it's finishing the current card")
+        firstApply.complete(Unit)
+
+        assertEquals(listOf("apply OP05-001_p1"), art.calls, "the card in progress finishes; no more start")
+        assertEquals(
+            "Stopped after 1 of 4 cards; those keep their new art. Applied alt art to 1 card.",
+            vm.state.value.bulkMessage,
+        )
+        assertEquals(setOf("OP05-001"), vm.state.value.modifiedCardIds, "nothing is undone")
+        assertNull(vm.state.value.bulkProgress)
+        assertFalse(vm.state.value.bulkStopping)
+        assertTrue(vm.state.value.selectedCardIds.isEmpty())
+    }
+
+    @Test
+    fun stoppingWhilePausedEndsAtOnceAndTheNextRunStartsFresh() {
+        val art = FakeArt()
+        val firstApply = CompletableDeferred<Unit>().also { art.hold = it }
+        val vm = rarityBrowser(art)
+        vm.applyAltArtToSelected()
+        vm.pauseBulk()
+        firstApply.complete(Unit)
+        assertTrue(vm.state.value.bulkPaused)
+
+        vm.stopBulk()
+        assertNull(vm.state.value.bulkProgress, "a paused run ends without resuming")
+        assertFalse(vm.state.value.bulkPaused)
+        assertEquals(1, art.calls.size)
+
+        listOf("OP05-002", "OP05-003").forEach(vm::toggleSelection)
+        vm.applyAltArtToSelected()
+        assertEquals(3, art.calls.size, "a stopped run doesn't block the next one")
+        assertEquals("Applied alt art to 2 cards.", vm.state.value.bulkMessage)
+    }
+
+    @Test
+    fun pausingWithNoBulkChangeRunningDoesNothing() {
+        val art = FakeArt()
+        val vm = browser(FakeRepository { catalog }, art = art)
+        vm.pauseBulk()
+        assertFalse(vm.state.value.bulkPaused)
+        listOf("OP01-001", "EB01-006").forEach(vm::toggleSelection)
+        vm.applyAltArtToSelected()
+        assertEquals(2, art.calls.size, "a stray pause doesn't hold up the next run")
     }
 
     @Test

@@ -16,6 +16,7 @@ import commanderpepper.optcgsimcardartchooser.simfolder.FolderCheck
 import commanderpepper.optcgsimcardartchooser.simfolder.SimCardsFolder
 import commanderpepper.optcgsimcardartchooser.simfolder.SimFolderLocator
 import commanderpepper.optcgsimcardartchooser.simfolder.SimFolderStore
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -49,9 +50,12 @@ class HomeViewModelTest {
         private val outcomes: Map<String, ReapplyOutcome>,
     ) : CardArt {
         val reapplied = mutableListOf<String>()
+        /** When set, the next reapply waits on it, like a slow write. */
+        var hold: CompletableDeferred<Unit>? = null
         override suspend fun appliedVariants() = selections
         override suspend fun appliedVariant(cardId: String) = selections[cardId]
         override suspend fun reapply(cardsPath: String, card: Card, variant: Variant): ReapplyOutcome {
+            hold?.also { hold = null }?.await()
             reapplied += "$cardsPath ${variant.id}"
             return outcomes[card.id] ?: error("disk full")
         }
@@ -134,6 +138,78 @@ class HomeViewModelTest {
         vm.reapplyAll()
         assertEquals(listOf("/sim/Cards OP01-001_custom"), art.reapplied)
         assertEquals("Reapplied 1 card.", vm.state.value.message)
+    }
+
+    @Test
+    fun pausingStopsBetweenCardsAndResumingFinishes() {
+        val all = mapOf("OP01-001" to ReapplyOutcome.Reapplied, "OP01-002" to ReapplyOutcome.Reapplied, "OP01-003" to ReapplyOutcome.Reapplied)
+        val art = FakeArt(all.mapValues { "${it.key}_p1" }, all)
+        val firstWrite = CompletableDeferred<Unit>().also { art.hold = it }
+        val vm = home(art)
+
+        vm.reapplyAll() // stuck writing the first card
+        vm.pauseReapply()
+        assertTrue(vm.state.value.isPaused)
+        firstWrite.complete(Unit)
+
+        assertEquals(listOf("/sim/Cards OP01-001_p1"), art.reapplied, "the card being written finishes, then it waits")
+        assertEquals(1 to 3, vm.state.value.progress)
+        assertTrue(vm.state.value.isReapplying)
+        assertNull(vm.state.value.message)
+
+        vm.resumeReapply()
+        assertEquals(3, art.reapplied.size)
+        assertFalse(vm.state.value.isReapplying)
+        assertFalse(vm.state.value.isPaused)
+        assertEquals("Reapplied 3 cards.", vm.state.value.message)
+    }
+
+    @Test
+    fun stoppingKeepsWhatWasReappliedAndSkipsTheRest() {
+        val all = mapOf("OP01-001" to ReapplyOutcome.Reapplied, "OP01-002" to ReapplyOutcome.Reapplied, "OP01-003" to ReapplyOutcome.Reapplied)
+        val art = FakeArt(all.mapValues { "${it.key}_p1" }, all)
+        val firstWrite = CompletableDeferred<Unit>().also { art.hold = it }
+        val vm = home(art)
+
+        vm.reapplyAll()
+        vm.stopReapply()
+        assertTrue(vm.state.value.isStopping)
+        firstWrite.complete(Unit)
+
+        assertEquals(listOf("/sim/Cards OP01-001_p1"), art.reapplied)
+        assertEquals("Stopped after 1 of 3 cards. Reapplied 1 card.", vm.state.value.message)
+        assertFalse(vm.state.value.isReapplying)
+        assertFalse(vm.state.value.isStopping)
+        assertEquals(3, vm.state.value.modifiedCount, "stopping doesn't change which cards are modified")
+
+        vm.reapplyAll()
+        assertEquals(4, art.reapplied.size, "the next run starts fresh")
+    }
+
+    @Test
+    fun stoppingWhilePausedEndsAtOnce() {
+        val all = mapOf("OP01-001" to ReapplyOutcome.Reapplied, "OP01-002" to ReapplyOutcome.Reapplied)
+        val art = FakeArt(all.mapValues { "${it.key}_p1" }, all)
+        val firstWrite = CompletableDeferred<Unit>().also { art.hold = it }
+        val vm = home(art)
+        vm.reapplyAll()
+        vm.pauseReapply()
+        firstWrite.complete(Unit)
+        assertTrue(vm.state.value.isPaused)
+
+        vm.stopReapply()
+        assertFalse(vm.state.value.isReapplying)
+        assertEquals("Stopped after 1 of 2 cards. Reapplied 1 card.", vm.state.value.message)
+    }
+
+    @Test
+    fun pausingWhenNothingIsRunningDoesNothing() {
+        val art = FakeArt(mapOf("OP01-001" to "OP01-001_p1"), mapOf("OP01-001" to ReapplyOutcome.Reapplied))
+        val vm = home(art)
+        vm.pauseReapply()
+        assertFalse(vm.state.value.isPaused)
+        vm.reapplyAll()
+        assertEquals("Reapplied 1 card.", vm.state.value.message, "a stray pause doesn't hold up the next run")
     }
 
     @Test

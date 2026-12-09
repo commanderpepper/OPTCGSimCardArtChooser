@@ -229,7 +229,14 @@ class SelectionActions(
     val onUseSp: () -> Unit,
     /** Each card's rarest art: Manga, else SP, else Alt Art. */
     val onUseMaxRarity: () -> Unit,
+    /** Changed cards back to their regular art; cards showing the sim's own art stay as they are. */
+    val onUseRegular: () -> Unit,
     val onRestoreOriginals: () -> Unit,
+    /** Pause and resume a running bulk action; it stops between cards. */
+    val onPause: () -> Unit,
+    val onResume: () -> Unit,
+    /** Abandons the run between cards; cards already changed keep their new art. */
+    val onStop: () -> Unit,
     val onDismissMessage: () -> Unit,
 )
 
@@ -250,8 +257,23 @@ private fun SelectionBar(state: CardBrowserState, actions: SelectionActions) {
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (progress != null) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                    Text("Changing art… ${progress.first} of ${progress.second}", style = MaterialTheme.typography.bodyMedium)
+                    when {
+                        state.bulkStopping -> {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Text("Stopping after this card… ${progress.first} of ${progress.second}", style = MaterialTheme.typography.bodyMedium)
+                        }
+                        state.bulkPaused -> {
+                            Text("Paused at ${progress.first} of ${progress.second}", style = MaterialTheme.typography.bodyMedium)
+                            Button(onClick = actions.onResume) { Text("Resume") }
+                            TextButton(onClick = actions.onStop) { Text("Stop") }
+                        }
+                        else -> {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Text("Changing art… ${progress.first} of ${progress.second}", style = MaterialTheme.typography.bodyMedium)
+                            OutlinedButton(onClick = actions.onPause) { Text("Pause") }
+                            TextButton(onClick = actions.onStop) { Text("Stop") }
+                        }
+                    }
                 }
             } else if (count > 0) {
                 FlowRow(
@@ -265,6 +287,7 @@ private fun SelectionBar(state: CardBrowserState, actions: SelectionActions) {
                         Button(onClick = actions.onUseAltArt) { Text("Use alt art") }
                         Button(onClick = actions.onUseSp) { Text("Use SP") }
                         Button(onClick = actions.onUseMaxRarity) { Text("Use max rarity") }
+                        OutlinedButton(onClick = actions.onUseRegular) { Text("Use regular art") }
                         OutlinedButton(onClick = actions.onRestoreOriginals) { Text("Restore originals") }
                     } else {
                         Text("Select another card to change several at once.", style = MaterialTheme.typography.bodySmall)

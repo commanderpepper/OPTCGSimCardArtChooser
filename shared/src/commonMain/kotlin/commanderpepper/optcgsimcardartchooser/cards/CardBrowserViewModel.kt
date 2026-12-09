@@ -60,6 +60,10 @@ data class CardBrowserState(
     val selectedCardIds: Set<String> = emptySet(),
     /** Set while a bulk action runs: (cards done, total). */
     val bulkProgress: Pair<Int, Int>? = null,
+    /** The running bulk action is paused between cards. */
+    val bulkPaused: Boolean = false,
+    /** Stop was clicked; the run ends once the card being changed now is done. */
+    val bulkStopping: Boolean = false,
     /** Summary of the last bulk action. */
     val bulkMessage: String? = null,
 ) {
@@ -245,6 +249,48 @@ class CardBrowserViewModel(
         }.joinToString(" ").ifBlank { "Nothing to change." }
     }
 
+    /**
+     * Switches every selected card the app changed to its regular art, the one bulk change that moves cards down
+     * the rarity order. Cards still showing the sim's own art are left alone (the catalog's regular art carries a
+     * "SAMPLE" watermark the sim's doesn't), as are cards using one of the user's own images.
+     */
+    fun applyRegularToSelected() = runBulk("Applying regular art") { path, cards, applied ->
+        val changed = mutableListOf<String>()
+        val unchanged = mutableListOf<String>()
+        val original = mutableListOf<String>()
+        val custom = mutableListOf<String>()
+        val missing = mutableListOf<String>()
+        val failed = mutableListOf<String>()
+        forEachWithProgress(cards) { card ->
+            val appliedId = applied[card.id]
+            val current = appliedId?.let { CustomArt.resolve(card, it) }
+            val regular = bulkTarget(card, ArtTier.Regular)
+            when {
+                appliedId == null -> original += card.id
+                current != null && CustomArt.isCustom(current) -> custom += card.id
+                regular == null -> missing += card.id
+                appliedId == regular.id -> unchanged += card.id
+                else -> try {
+                    art.apply(path, card, regular)
+                    thumbnails.invalidate(card.id)
+                    changed += card.id
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    failed += "${card.id} (${e.message ?: "unknown error"})"
+                }
+            }
+        }
+        buildList {
+            if (changed.isNotEmpty()) add("Applied regular art to ${changed.size} ${plural(changed.size)}.")
+            if (unchanged.isNotEmpty()) add("${unchanged.size} already had it.")
+            if (original.isNotEmpty()) add("${original.size} still ${if (original.size == 1) "shows" else "show"} the sim's own art.")
+            if (custom.isNotEmpty()) add("${custom.size} kept your custom image${listed(custom)}.")
+            if (missing.isNotEmpty()) add("${missing.size} ${if (missing.size == 1) "has" else "have"} no regular art${listed(missing)}.")
+            if (failed.isNotEmpty()) add("Couldn't change ${failed.size}${listed(failed, "; ")}")
+        }.joinToString(" ").ifBlank { "Nothing to change." }
+    }
+
     /** Puts the sim's original art back on every selected card that was changed. */
     fun restoreSelected() = runBulk("Restoring originals") { path, cards, applied ->
         val modified = cards.filter { it.id in applied }
@@ -284,7 +330,8 @@ class CardBrowserViewModel(
         }
         val byId = catalog?.cards?.associateBy { it.id }.orEmpty()
         val cards = current.selectedCardIds.mapNotNull(byId::get)
-        _state.update { it.copy(bulkProgress = 0 to cards.size, bulkMessage = null) }
+        bulkGate.reset()
+        _state.update { it.copy(bulkProgress = 0 to cards.size, bulkPaused = false, bulkStopping = false, bulkMessage = null) }
         viewModelScope.launch {
             val scope = BulkScope()
             val summary = try {
@@ -294,12 +341,19 @@ class CardBrowserViewModel(
             } catch (e: Exception) {
                 "$verb failed: ${e.message ?: "unknown error"}"
             }
+            val message = scope.stoppedAt?.let { (done, total) ->
+                listOf("Stopped after $done of $total ${plural(total)}; those keep their new art.", summary)
+                    .filter { it != "Nothing to change." }
+                    .joinToString(" ")
+            } ?: summary
             val modified = art.appliedVariants().keys
             _state.update {
                 withMatches(
                     it.copy(
                         bulkProgress = null,
-                        bulkMessage = summary,
+                        bulkPaused = false,
+                        bulkStopping = false,
+                        bulkMessage = message,
                         selectedCardIds = emptySet(),
                         modifiedCardIds = modified,
                         thumbnailRevision = it.thumbnailRevision + 1,
@@ -309,11 +363,42 @@ class CardBrowserViewModel(
         }
     }
 
+    private val bulkGate = PauseGate()
+
+    /** Pauses the running bulk action after the card being changed now; nothing happens if none is running. */
+    fun pauseBulk() {
+        if (_state.value.bulkProgress == null) return
+        bulkGate.pause()
+        _state.update { it.copy(bulkPaused = true) }
+    }
+
+    fun resumeBulk() {
+        bulkGate.resume()
+        _state.update { it.copy(bulkPaused = false) }
+    }
+
+    /**
+     * Abandons the running bulk action after the card being changed now (or right away while paused).
+     * Cards already changed keep their new art; nothing is undone.
+     */
+    fun stopBulk() {
+        if (_state.value.bulkProgress == null) return
+        bulkGate.stop()
+        _state.update { it.copy(bulkPaused = false, bulkStopping = true) }
+    }
+
     /** Helpers available inside a bulk action. */
     private inner class BulkScope {
+        /** (cards done, total) if the user stopped the run early. */
+        var stoppedAt: Pair<Int, Int>? = null
+
         suspend fun forEachWithProgress(cards: List<Card>, each: suspend (Card) -> Unit) {
             _state.update { it.copy(bulkProgress = 0 to cards.size) }
-            cards.forEachIndexed { index, card ->
+            for ((index, card) in cards.withIndex()) {
+                if (!bulkGate.awaitResumed()) {
+                    stoppedAt = index to cards.size
+                    return
+                }
                 each(card)
                 _state.update { it.copy(bulkProgress = index + 1 to cards.size) }
             }

@@ -84,6 +84,9 @@ fun AppNavigation(
                             backStack.add(Pages.SimFolderSetup)
                         },
                         onReapply = homeViewModel::reapplyAll,
+                        onPauseReapply = homeViewModel::pauseReapply,
+                        onResumeReapply = homeViewModel::resumeReapply,
+                        onStopReapply = homeViewModel::stopReapply,
                         onDismissMessage = homeViewModel::dismissMessage,
                         themeMode = themeMode,
                         onThemeModeChange = onThemeModeChange,
@@ -128,7 +131,11 @@ fun AppNavigation(
                             onUseAltArt = viewModel::applyAltArtToSelected,
                             onUseSp = viewModel::applySpToSelected,
                             onUseMaxRarity = viewModel::applyMaxRarityToSelected,
+                            onUseRegular = viewModel::applyRegularToSelected,
                             onRestoreOriginals = viewModel::restoreSelected,
+                            onPause = viewModel::pauseBulk,
+                            onResume = viewModel::resumeBulk,
+                            onStop = viewModel::stopBulk,
                             onDismissMessage = viewModel::dismissBulkMessage,
                         )
                     },

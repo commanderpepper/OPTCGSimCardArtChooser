@@ -44,6 +44,9 @@ fun HomeScreen(
     onBrowseCards: () -> Unit,
     onChangeFolder: () -> Unit,
     onReapply: () -> Unit,
+    onPauseReapply: () -> Unit,
+    onResumeReapply: () -> Unit,
+    onStopReapply: () -> Unit,
     onDismissMessage: () -> Unit,
     themeMode: ThemeMode,
     onThemeModeChange: (ThemeMode) -> Unit,
@@ -79,8 +82,23 @@ fun HomeScreen(
                 Text("Reapply modified cards")
             }
             state.progress?.let { (done, total) ->
-                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                Text("$done of $total", style = MaterialTheme.typography.bodyMedium)
+                when {
+                    state.isStopping -> {
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                        Text("Stopping after this card… $done of $total", style = MaterialTheme.typography.bodyMedium)
+                    }
+                    state.isPaused -> {
+                        Text("Paused at $done of $total", style = MaterialTheme.typography.bodyMedium)
+                        Button(onClick = onResumeReapply) { Text("Resume") }
+                        TextButton(onClick = onStopReapply) { Text("Stop") }
+                    }
+                    else -> {
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                        Text("$done of $total", style = MaterialTheme.typography.bodyMedium)
+                        OutlinedButton(onClick = onPauseReapply) { Text("Pause") }
+                        TextButton(onClick = onStopReapply) { Text("Stop") }
+                    }
+                }
             }
         }
         state.message?.let { message ->
