@@ -92,6 +92,36 @@ class JvmSimFolderLocatorTest {
         ).suggestions()
 
         assertEquals(2, suggestions.size, "one per install, not per folder level: $suggestions")
-        assertEquals(fromLog.toString(), suggestions.first())
+        assertEquals(fromLog.toString(), suggestions.last(), "an install without a version comes after versioned ones")
+    }
+
+    @Test
+    fun theHighestVersionIsSuggestedFirstEvenIfTheLogNamesAnOlderOne() {
+        val parent = root.resolve("One Piece Sim")
+        val older = windowsInstall(parent.resolve("1.25c_Windows/Builds_Windows"))
+        windowsInstall(parent.resolve("1.45b_Windows/Builds_Windows"))
+        windowsInstall(parent.resolve("1.45_Windows/Builds_Windows"))
+        windowsInstall(parent.resolve("1.9_Windows/Builds_Windows"))
+        val log = root.resolve("Player.log")
+        log.writeText("Mono path[0] = '${older.toString().replace('\\', '/')}/OPTCGSim_Data/Managed'\n")
+
+        val suggestions = JvmSimFolderLocator(unityLogs = listOf(log), installParents = listOf(parent)).suggestions()
+
+        assertEquals(
+            listOf("1.45b", "1.45", "1.25c", "1.9"),
+            suggestions.map { path -> path.split('/', '\\').first { it.endsWith("_Windows") && it != "Builds_Windows" }.removeSuffix("_Windows") },
+        )
+    }
+
+    @Test
+    fun versionsAreReadFromTheFolderClosestToTheInstall() {
+        fun v(path: String) = SimVersion.of(path)
+        assertEquals(SimVersion(listOf(1, 45), "b"), v("""C:\Program Files\One Piece Sim\1.45b_Windows\Builds_Windows"""))
+        assertEquals(SimVersion(listOf(1, 45), "b"), v("/Applications/OPTCGSim 1.45b.app"))
+        assertEquals(SimVersion(listOf(1, 45), "b"), v("""D:\Games 2.0\1.45b_Windows"""))
+        assertEquals(null, v("""C:\Users\me\Downloads\OP18\Builds_Windows"""))
+
+        val sorted = listOf("1.10", "1.9", "1.45b", "1.45", "1.45a", "2.0", "1.25c").sortedWith(compareBy(SimVersion.ORDER) { v(it)!! })
+        assertEquals(listOf("1.9", "1.10", "1.25c", "1.45", "1.45a", "1.45b", "2.0"), sorted)
     }
 }

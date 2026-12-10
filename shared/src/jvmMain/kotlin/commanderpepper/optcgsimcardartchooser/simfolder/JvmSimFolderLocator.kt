@@ -33,6 +33,8 @@ class JvmSimFolderLocator(
             // A version folder and its Builds_* subfolder resolve to the same install.
             .distinctBy { it.cardsPath }
             .map { it.selectedPath }
+            // Highest version first; installs without a version keep their order, after the versioned ones.
+            .sortedWith(compareByDescending(nullsFirst(SimVersion.ORDER)) { SimVersion.of(it) })
     }
 
     override fun check(path: String): FolderCheck {
