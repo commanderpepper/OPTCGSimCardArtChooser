@@ -42,6 +42,9 @@ import androidx.compose.ui.unit.dp
 /** Full card proportions (the sim's art is 480x671). */
 private val ArtSize = DpSize(180.dp, 252.dp)
 
+/** The kinds of tile in the card page's grid, so a lazy grid only reuses a tile's layout for one of the same kind. */
+private enum class DetailGridItem { Art, CustomImage, AddImage }
+
 /** Callbacks for the user's own images on the card page. */
 class CustomImageActions(
     /** Opens the picker to add one or more images. */
@@ -117,7 +120,12 @@ private fun CardDetailContent(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                     modifier = Modifier.fillMaxSize(),
                 ) {
-                    items(state.options, key = { it.id }) { option ->
+                    items(
+                        state.options,
+                        key = { it.id },
+                        // Custom image tiles carry an extra row of buttons, so they're reused only for each other.
+                        contentType = { if (it.isCustom) DetailGridItem.CustomImage else DetailGridItem.Art },
+                    ) { option ->
                         ArtOptionTile(
                             option = option,
                             isApplied = option.id == state.appliedId,
@@ -137,7 +145,7 @@ private fun CardDetailContent(
                             },
                         )
                     }
-                    item(key = "add-custom") {
+                    item(key = "add-custom", contentType = DetailGridItem.AddImage) {
                         AddCustomImageTile(
                             hasCustomImages = state.hasCustomImages,
                             isWorking = state.isAddingImages,

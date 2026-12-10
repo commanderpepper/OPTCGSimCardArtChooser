@@ -4,7 +4,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
@@ -16,6 +25,7 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.use
+import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -88,6 +98,67 @@ class MarqueeSelectionTest {
         }
         assertEquals(listOf("c"), h.clicked)
         assertTrue(h.selected.isEmpty())
+    }
+
+    /** A lazy list reuses the layouts of items that scroll away for the ones coming into view. */
+    @Test
+    fun afterScrollingOnlyTheItemsNowUnderTheBoxAreSelected() {
+        val selected = mutableListOf<Set<String>>()
+        lateinit var listState: LazyListState
+        ImageComposeScene(width = 300, height = 400, density = Density(1f)) {
+            listState = rememberLazyListState()
+            MarqueeSelectionArea(onSelect = { selected += it }, modifier = Modifier.fillMaxSize()) {
+                LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+                    items((0 until 40).map(Int::toString), key = { it }, contentType = { "item" }) { id ->
+                        Box(Modifier.fillMaxWidth().height(100.dp).marqueeItem(id))
+                    }
+                }
+            }
+        }.use { scene ->
+            scene.render()
+            runBlocking { listState.scrollToItem(10) }
+            scene.render()
+            scene.sendPointerEvent(PointerEventType.Move, Offset(50f, 20f))
+            scene.sendPointerEvent(PointerEventType.Press, Offset(50f, 20f), buttons = PointerButtons(isPrimaryPressed = true), button = PointerButton.Primary)
+            listOf(60f, 100f, 150f).forEach { y ->
+                scene.sendPointerEvent(PointerEventType.Move, Offset(60f, y), buttons = PointerButtons(isPrimaryPressed = true))
+                scene.render()
+            }
+            scene.sendPointerEvent(PointerEventType.Release, Offset(60f, 150f), buttons = PointerButtons(), button = PointerButton.Primary)
+            scene.render()
+        }
+        assertEquals(listOf(setOf("10", "11")), selected, "not the items whose places were reused, such as 0 and 1")
+    }
+
+    @Test
+    fun aRemovedItemIsNoLongerSelectable() {
+        val selected = mutableListOf<Set<String>>()
+        var showB by mutableStateOf(true)
+        ImageComposeScene(width = 300, height = 400, density = Density(1f)) {
+            MarqueeSelectionArea(onSelect = { selected += it }, modifier = Modifier.fillMaxSize()) {
+                Column {
+                    for (id in listOf("a", "b", "c")) {
+                        if (id != "b" || showB) {
+                            Box(Modifier.size(100.dp).marqueeItem(id))
+                            Box(Modifier.size(10.dp))
+                        }
+                    }
+                }
+            }
+        }.use { scene ->
+            scene.render()
+            showB = false // c moves up into b's old place, at y 110–210
+            scene.render()
+            scene.sendPointerEvent(PointerEventType.Move, Offset(50f, 130f))
+            scene.sendPointerEvent(PointerEventType.Press, Offset(50f, 130f), buttons = PointerButtons(isPrimaryPressed = true), button = PointerButton.Primary)
+            listOf(150f, 180f).forEach { y ->
+                scene.sendPointerEvent(PointerEventType.Move, Offset(60f, y), buttons = PointerButtons(isPrimaryPressed = true))
+                scene.render()
+            }
+            scene.sendPointerEvent(PointerEventType.Release, Offset(60f, 180f), buttons = PointerButtons(), button = PointerButton.Primary)
+            scene.render()
+        }
+        assertEquals(listOf(setOf("c")), selected)
     }
 
     @Test

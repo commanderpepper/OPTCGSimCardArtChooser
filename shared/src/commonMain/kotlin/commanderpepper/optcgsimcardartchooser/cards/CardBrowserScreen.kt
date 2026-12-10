@@ -32,6 +32,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -108,13 +109,16 @@ fun CardBrowserScreen(
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                             modifier = Modifier.fillMaxSize(),
                         ) {
-                            items(state.cards, key = { it.id }) { card ->
+                            items(state.cards, key = { it.id }, contentType = { BrowserGridItem.Card }) { card ->
+                                // Changes only when this card enters or leaves the dragged box, so dragging
+                                // recomposes just those cards rather than every visible one.
+                                val inBox by remember(card.id) { derivedStateOf { card.id in touching } }
                                 CardTile(
                                     card = card,
                                     modifier = Modifier.marqueeItem(card.id),
                                     isModified = card.id in state.modifiedCardIds,
                                     customImages = state.customImageCounts[card.id] ?: 0,
-                                    isSelected = card.id in state.selectedCardIds || card.id in touching,
+                                    isSelected = card.id in state.selectedCardIds || inBox,
                                     thumbnailRevision = state.thumbnailRevision,
                                     loadThumbnail = loadThumbnail,
                                     onClick = { onCardSelected(card.id) },
@@ -129,6 +133,15 @@ fun CardBrowserScreen(
         }
     }
 }
+
+/** The kinds of item in the card grid, so a lazy grid only reuses an item's layout for one of the same kind. */
+private enum class BrowserGridItem { Card }
+
+// Fixed option lists, built once rather than on every recomposition.
+private val ColorSections = listOf(DropdownSection(null, CardColor.entries))
+private val CategorySections = listOf(DropdownSection(null, Category.entries))
+private val ArtStatusSections = listOf(DropdownSection(null, ArtStatus.entries))
+private val ArtExtraSections = listOf(DropdownSection(null, ArtExtra.entries))
 
 @Composable
 private fun Filters(
@@ -145,6 +158,14 @@ private fun Filters(
     selection: SelectionActions,
 ) {
     val filter = state.filter
+    // The browser state changes often (each keystroke, ticked card, or card done in a bulk change); the set and
+    // trait options only change with the catalog, so build them once per catalog.
+    val sets = state.sets
+    val setSections = remember(sets) {
+        sets.groupedByProductLine().map { (group, groupSets) -> DropdownSection(group.label, groupSets.map { it.id }) }
+    }
+    val setLabels = remember(sets) { sets.associate { it.id to "${it.id} · ${it.name}" } }
+    val traitSections = remember(state.traits) { listOf(DropdownSection(null, state.traits)) }
     OutlinedTextField(
         value = filter.query,
         onValueChange = onQueryChanged,
@@ -161,30 +182,30 @@ private fun Filters(
         ) {
             MultiSelectDropdown(
                 label = "Color",
-                sections = listOf(DropdownSection(null, CardColor.entries)),
+                sections = ColorSections,
                 selected = filter.colors,
                 optionLabel = { it.name },
                 onToggle = onToggleColor,
             )
             MultiSelectDropdown(
                 label = "Card type",
-                sections = listOf(DropdownSection(null, Category.entries)),
+                sections = CategorySections,
                 selected = filter.categories,
                 optionLabel = { it.name },
                 onToggle = onToggleCategory,
             )
             MultiSelectDropdown(
                 label = "Set",
-                sections = state.sets.groupedByProductLine().map { (group, sets) -> DropdownSection(group.label, sets.map { it.id }) },
+                sections = setSections,
                 selected = filter.setIds,
-                optionLabel = { id -> state.sets.firstOrNull { it.id == id }?.let { "${it.id} · ${it.name}" } ?: id },
+                optionLabel = { id -> setLabels[id] ?: id },
                 summaryLabel = { it },
                 onToggle = onToggleSet,
                 searchPlaceholder = "Search sets",
             )
             MultiSelectDropdown(
                 label = "Trait",
-                sections = listOf(DropdownSection(null, state.traits)),
+                sections = traitSections,
                 selected = filter.traits,
                 optionLabel = { it },
                 onToggle = onToggleTrait,
@@ -192,14 +213,14 @@ private fun Filters(
             )
             MultiSelectDropdown(
                 label = "Art",
-                sections = listOf(DropdownSection(null, ArtStatus.entries)),
+                sections = ArtStatusSections,
                 selected = state.artStatuses,
                 optionLabel = { it.label },
                 onToggle = onToggleArtStatus,
             )
             MultiSelectDropdown(
                 label = "Has",
-                sections = listOf(DropdownSection(null, ArtExtra.entries)),
+                sections = ArtExtraSections,
                 selected = state.artExtras,
                 optionLabel = { it.label },
                 onToggle = onToggleArtExtra,
@@ -410,13 +431,15 @@ private fun <T> MultiSelectDropdown(
 ) {
     var expanded by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
-    val chosen = sections.flatMap { it.options }.filter { it in selected }
-    val summary = when {
-        chosen.isEmpty() -> "All"
-        chosen.size > MAX_SUMMARY_ITEMS -> "${chosen.size} selected"
-        else -> chosen.joinToString(", ", transform = summaryLabel)
+    val summary = remember(sections, selected, summaryLabel) {
+        val chosen = sections.flatMap { it.options }.filter { it in selected }
+        when {
+            chosen.isEmpty() -> "All"
+            chosen.size > MAX_SUMMARY_ITEMS -> "${chosen.size} selected"
+            else -> chosen.joinToString(", ", transform = summaryLabel)
+        }
     }
-    val visibleSections = sections.narrowedTo(search, optionLabel)
+    val visibleSections = remember(sections, search, optionLabel) { sections.narrowedTo(search, optionLabel) }
     Box {
         OutlinedButton(onClick = { expanded = true }) {
             Text("$label: $summary", maxLines = 1, overflow = TextOverflow.Ellipsis)
