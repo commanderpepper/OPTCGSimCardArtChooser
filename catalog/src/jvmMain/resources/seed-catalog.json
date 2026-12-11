@@ -1,6 +1,6 @@
 {
     "schemaVersion": 2,
-    "generatedAt": "2026-12-06T20:30:21Z",
+    "generatedAt": "2026-12-11T00:39:57Z",
     "sets": [
         {
             "id": "EB01",
@@ -94907,6 +94907,55 @@
             ]
         },
         {
+            "id": "OP18-021",
+            "name": "Franky",
+            "setId": "OP18",
+            "category": "Leader",
+            "colors": [
+                "Green",
+                "Purple"
+            ],
+            "power": 5000,
+            "life": 4,
+            "attributes": [
+                "Strike"
+            ],
+            "traits": [
+                "Straw Hat Crew",
+                "Water Seven",
+                "The Franky Family"
+            ],
+            "rarity": "L",
+            "text": "All Stage cards in your hand have a +3000 Counter. [Activate:Main] [Once Per Turn] DON!! -1: Play up to 1 Stage card with a cost of 5 or less from your hand.",
+            "variants": [
+                {
+                    "id": "OP18-021",
+                    "kind": "Regular",
+                    "sourceSetId": "OP18",
+                    "images": [
+                        {
+                            "url": "https://optcgapi.com/media/static/Card_Images/OP18-021.jpg",
+                            "origin": "optcgapi"
+                        }
+                    ]
+                },
+                {
+                    "id": "OP18-021_p1",
+                    "kind": "AltArt",
+                    "tags": [
+                        "Alternate Art"
+                    ],
+                    "sourceSetId": "OP18",
+                    "images": [
+                        {
+                            "url": "https://optcgapi.com/media/static/Card_Images/OP18-021_p1.jpg",
+                            "origin": "optcgapi"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
             "id": "OP18-022",
             "name": "Monkey.D.Luffy",
             "setId": "OP18",
@@ -96280,6 +96329,68 @@
             ]
         },
         {
+            "id": "OP18-060",
+            "name": "Saint Gunko",
+            "setId": "OP18",
+            "category": "Leader",
+            "colors": [
+                "Purple",
+                "Black"
+            ],
+            "power": 5000,
+            "life": 4,
+            "attributes": [
+                "Special"
+            ],
+            "traits": [
+                "Celestial Dragons",
+                "Holy Knights of God"
+            ],
+            "rarity": "L",
+            "text": "[Once Per Turn] When a Character is played from your trash, draw 2 cards and trash 1 card from your hand. [Activate: Main] [Once Per Turn] You may trash 1 card from your hand: If you have a Character with 8000 base power or more, add up to 1 DON!! card as active from your DON!! deck.",
+            "variants": [
+                {
+                    "id": "OP18-060",
+                    "kind": "Regular",
+                    "sourceSetId": "OP18",
+                    "images": [
+                        {
+                            "url": "https://optcgapi.com/media/static/Card_Images/OP18-060.jpg",
+                            "origin": "optcgapi"
+                        }
+                    ]
+                },
+                {
+                    "id": "OP18-060_p1",
+                    "kind": "AltArt",
+                    "tags": [
+                        "Alternate Art"
+                    ],
+                    "sourceSetId": "OP18",
+                    "images": [
+                        {
+                            "url": "https://optcgapi.com/media/static/Card_Images/OP18-060_p1.jpg",
+                            "origin": "optcgapi"
+                        }
+                    ]
+                },
+                {
+                    "id": "OP18-060_p2",
+                    "kind": "AltArt",
+                    "tags": [
+                        "Super Leader Alternate Art"
+                    ],
+                    "sourceSetId": "OP18",
+                    "images": [
+                        {
+                            "url": "https://optcgapi.com/media/static/Card_Images/OP18-060_p2.jpg",
+                            "origin": "optcgapi"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
             "id": "OP18-061",
             "name": "Iceburg",
             "setId": "OP18",
@@ -96880,6 +96991,53 @@
                     "images": [
                         {
                             "url": "https://optcgapi.com/media/static/Card_Images/OP18-078_XnsWySm.jpg",
+                            "origin": "optcgapi"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "OP18-079",
+            "name": "Spandam",
+            "setId": "OP18",
+            "category": "Leader",
+            "colors": [
+                "Black",
+                "Yellow"
+            ],
+            "power": 5000,
+            "life": 4,
+            "attributes": [
+                "Slash"
+            ],
+            "traits": [
+                "CP9"
+            ],
+            "rarity": "L",
+            "text": "[Activate: Main] You may rest 2 of your DON!! cards and this Leader and trash 1 card with a type including \"CP\" from your hand: Add up to 1 card from the top of your deck to the top of your Life cards.",
+            "variants": [
+                {
+                    "id": "OP18-079",
+                    "kind": "Regular",
+                    "sourceSetId": "OP18",
+                    "images": [
+                        {
+                            "url": "https://optcgapi.com/media/static/Card_Images/OP18-079.jpg",
+                            "origin": "optcgapi"
+                        }
+                    ]
+                },
+                {
+                    "id": "OP18-079_p1",
+                    "kind": "AltArt",
+                    "tags": [
+                        "Alternate Art"
+                    ],
+                    "sourceSetId": "OP18",
+                    "images": [
+                        {
+                            "url": "https://optcgapi.com/media/static/Card_Images/OP18-079_p1.jpg",
                             "origin": "optcgapi"
                         }
                     ]
